@@ -49,13 +49,6 @@ fn solve(input: &str) -> Option<usize> {
     None
 }
 
-fn combinations(x: usize) -> impl Iterator<Item = String> {
-    (0..x)
-        .map(|_| "roygbv".chars())
-        .multi_cartesian_product()
-        .map(|chars| chars.into_iter().collect())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
