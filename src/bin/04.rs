@@ -7,7 +7,7 @@ pub fn part_one(input: &str) -> Option<u64> {
     let mut total = 0u64;
     for s in input.lines() {
         if let Some(result) = solve(s) {
-            total += result.len() as u64;
+            total += result as u64;
         }
     }
     Some(total)
@@ -15,15 +15,35 @@ pub fn part_one(input: &str) -> Option<u64> {
 
 pub fn part_two(input: &str) -> Option<u64> {
     let joined: String = input.lines().collect();
-    Some(solve(&joined).unwrap().len() as u64)
+    Some(solve(&joined).unwrap() as u64)
 }
 
-fn solve(input: &str) -> Option<String> {
+//naive solution is a bit... slow for part2 :-D
+//need to check if for a given pattern size, characters at the same index match or ?
+//size 3 valid combination:
+//r g b
+//r ? b
+//? g b
+//r
+fn solve(input: &str) -> Option<usize> {
     for size in 1..=input.len() {
-        for s in combinations(size) {
-            if s.chars().cycle().take(input.len()).zip(input.chars()).all(|(c, target)| target == c || target == '?' ) {
-                return Some(s);
+        let mut pattern = vec![b'?'; size];
+        let valid = input.bytes().enumerate().all(|(index, c)| {
+            if c == b'?' {
+                return true;
             }
+
+            let slot = &mut pattern[index % size];
+
+            if *slot == b'?' {
+                *slot = c;
+            }
+
+            *slot == c
+        });
+
+        if valid {
+            return Some(size);
         }
     }
     None
@@ -49,6 +69,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(29));
     }
 }
