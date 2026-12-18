@@ -2,25 +2,31 @@ use std::collections::HashSet;
 
 use itertools::Itertools;
 
-use crate::CommandType::{Append, Backspace, Divide, Multiply, Octal, ReplaceDigit};
+use crate::Command::{Append, Backspace, Divide, Multiply, Octal, ReplaceDigit};
 
 advent_of_code::solution!(5);
 
-#[derive(Debug)]
-struct Command {
-    operator: CommandType,
-    target: Option<usize>,
-    source: Option<usize>,
-}
-
-#[derive(Debug)]
-enum CommandType {
-    Append,
-    Multiply,
-    Divide,
-    ReplaceDigit,
+#[derive(Debug, Clone, Copy)]
+enum Command {
+    Append(usize),
+    Multiply(usize),
+    Divide(usize),
+    ReplaceDigit { source: usize, target: usize },
     Octal,
     Backspace,
+}
+
+impl Command {
+    fn execute(self, input: usize) -> usize {
+        match self {
+            Self::Multiply(n) => input * n,
+            Self::Divide(n) => input / n,
+            Self::Append(n) => input * 10 + n,
+            Self::ReplaceDigit { source, target } => replace_digit(input, source, target),
+            Self::Octal => format!("{input:o}").parse().unwrap(),
+            Self::Backspace => input / 10,
+        }
+    }
 }
 
 //all numbers with at most 3 button presses
@@ -32,13 +38,11 @@ pub fn part_one(input: &str) -> Option<u64> {
             .map(|_| commands.iter())
             .multi_cartesian_product()
         {
-            let mut result = 0usize;
-            for c in sequence {
-                result = execute(result, c);
-                if numbers.insert(result) {
-                    //println!("{num}: {:?}", &sequence);
-                }
-            }
+            let result = sequence
+                .into_iter()
+                .fold(0, |acc, cmd| cmd.execute(acc));
+
+            numbers.insert(result);
         }
     }
     Some(numbers.into_iter().map(|n| n as u64).sum())
@@ -48,60 +52,24 @@ fn parse_commands(input: &str) -> Vec<Command> {
     let mut commands: Vec<Command> = Vec::new();
     for cmd in input.split_whitespace() {
         let chars: Vec<char> = cmd.chars().collect();
-        match chars[1] {
-            '/' => commands.push(Command {
-                operator: Divide,
-                target: Some(parse_digit(chars[2])),
-                source: None,
-            }),
-            '*' => commands.push(Command {
-                operator: Multiply,
-                target: Some(parse_digit(chars[2])),
-                source: None,
-            }),
-            'o' => commands.push(Command {
-                operator: Octal,
-                target: None,
-                source: None,
-            }),
-            'b' => commands.push(Command {
-                operator: Backspace,
-                target: None,
-                source: None,
-            }),
-            _ => {
-                if chars[2] == '-' {
-                    commands.push(Command {
-                        operator: ReplaceDigit,
-                        target: Some(parse_digit(chars[4])),
-                        source: Some(parse_digit(chars[1])),
-                    });
-                } else {
-                    commands.push(Command {
-                        operator: Append,
-                        target: Some(parse_digit(chars[1])),
-                        source: None,
-                    });
-                }
-            }
-        }
+        let command = match chars[1] {
+            '/' => Divide(parse_digit(chars[2])),
+            '*' => Multiply(parse_digit(chars[2])),
+            'o' => Octal,
+            'b' => Backspace,
+            _ if chars[2] == '-' => ReplaceDigit {
+                source: parse_digit(chars[1]),
+                target: parse_digit(chars[4]),
+            },
+            _ => Append(parse_digit(chars[1])),
+        };
+        commands.push(command);
     }
     commands
 }
 
 fn parse_digit(c: char) -> usize {
     (c as u8 - b'0') as usize
-}
-
-fn execute(input: usize, c: &Command) -> usize {
-    match c.operator {
-        Multiply => input * c.target.unwrap(),
-        Divide => input / c.target.unwrap(),
-        Append => input * 10 + c.target.unwrap(),
-        ReplaceDigit => replace_digit(input, c.source.unwrap(), c.target.unwrap()),
-        Octal => format!("{input:o}").parse::<usize>().unwrap(),
-        Backspace => (input - input % 10) / 10,
-    }
 }
 
 fn replace_digit(mut n: usize, source: usize, target: usize) -> usize {
@@ -132,7 +100,7 @@ pub fn part_two(input: &str) -> Option<u64> {
     let mut stack = vec![0usize]; //don't need to store what commands were used to reach a value, only that we reached number X
     while let Some(current) = stack.pop() {
         for cmd in &commands {
-            let next = execute(current, cmd);
+            let next = cmd.execute(current);
             if next > 9999 {
                 continue;
             }
