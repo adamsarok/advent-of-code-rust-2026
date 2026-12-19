@@ -4,7 +4,6 @@ use std::collections::{HashMap, HashSet};
 advent_of_code::solution!(6);
 
 /*
-6-9,8
 
 2 connections -> corner
 3 connections -> side
@@ -78,7 +77,7 @@ The light with ID 2 goes at coordinates 29,59.
 The light with ID 3 goes at coordinates 56,35.
 
 Place each corner at 0:0 and check if IDs 1,2,3 have the correct manhattan distance.
-...none of the corners are at 0:0 there is an offset :-D
+...none of the corners are at 0:0, there is an offset :-D
 */
 
 pub fn part_two(input: &str) -> Option<u64> {
@@ -90,12 +89,11 @@ pub fn part_two(input: &str) -> Option<u64> {
     let size = graph.keys().max().unwrap() + 1;
     let mut candidates: HashMap<usize, HashSet<Point>> = HashMap::new();
     /*
-    2. Pick a candidate (x, y) for the top-left corner.
-    3. Check whether the other three corners have candidates at:
+    1. Pick a candidate (x, y) for the top-left corner.
+    2. Check whether the other three corners have candidates at:
     - (x + square_size, y)
     - (x, y + square_size)
     - (x + square_size, y + square_size)
-    4. Verify that all three known lights are inside the square.
     */
     let mut square_size = 0i64;
     for &c in &corners {
