@@ -10,13 +10,9 @@ advent_of_code::solution!(6);
 4 connections -> internal
 
 1. Find shortest paths between corners to figure out where they are in the square
-2. Starting from corners draw the square
-
-OR
-
 2. Find the point thats rectangle size distance to two adjacent corners = (equidistant from all corners)
 
-1 & 2 can all be solved by building a matrix of distances between each point
+1 & 2 can all be solved by building a matrix of distances
 
 */
 
@@ -27,7 +23,7 @@ pub fn part_one(input: &str) -> Option<u64> {
     for line in input.lines() {
         let split = line.split_once('-').unwrap();
         let key = split.0.parse::<usize>().unwrap();
-        let mut neighbours: Vec<usize> = split
+        let neighbours: Vec<usize> = split
             .1
             .split(',')
             .map(|x| x.parse::<usize>().unwrap())
@@ -44,11 +40,6 @@ pub fn part_one(input: &str) -> Option<u64> {
     distances_corner1[corners[0]] = 0;
     fill_distances(&graph, &corners[0], 1, &mut distances_corner1);
     let distance_to_center = distances_corner1.iter().filter(|&&x| x < usize::MAX).max().unwrap() / 2;
-
-    // println!("{:?}", corners);
-    // println!("{:?}", distances_corner1);
-    // println!("{:?}", distance_to_center);
-
     let corner2 = corners
         .iter()
         .copied()
@@ -62,12 +53,6 @@ pub fn part_one(input: &str) -> Option<u64> {
         .zip(distances_corner2.iter())
         .position(|(&x, &y)| x == distance_to_center && y == distance_to_center)
         .unwrap();
-    // println!("{:?}", corners);
-    // println!("{:?}", distances_corner1);
-    // println!("{:?}", distances_corner2);
-    // println!("{:?}", graph);
-    //println!("{square_size}");
-    //println!("{corner2}");
     Some(center as u64)
 }
 
