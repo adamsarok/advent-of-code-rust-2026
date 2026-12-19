@@ -38,9 +38,7 @@ pub fn part_one(input: &str) -> Option<u64> {
             .map(|_| commands.iter())
             .multi_cartesian_product()
         {
-            let result = sequence
-                .into_iter()
-                .fold(0, |acc, cmd| cmd.execute(acc));
+            let result = sequence.into_iter().fold(0, |acc, cmd| cmd.execute(acc));
 
             numbers.insert(result);
         }
