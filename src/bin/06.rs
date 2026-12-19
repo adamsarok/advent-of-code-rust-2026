@@ -19,22 +19,8 @@ advent_of_code::solution!(6);
 type Graph = HashMap<usize, HashSet<usize>>;
 
 pub fn part_one(input: &str) -> Option<u64> {
-    let mut graph: Graph = HashMap::new();
-    for line in input.lines() {
-        let split = line.split_once('-').unwrap();
-        let key = split.0.parse::<usize>().unwrap();
-        let neighbours: Vec<usize> = split
-            .1
-            .split(',')
-            .map(|x| x.parse::<usize>().unwrap())
-            .collect();
-        append_bidirectional(&mut graph, key, &neighbours);
-    }
-    let corners: Vec<usize> = graph
-        .iter()
-        .filter(|(_, neighbours)| neighbours.len() == 2)
-        .map(|(&id, _)| id)
-        .collect();
+    let graph = build_graph(input);
+    let corners = get_corners(&graph);
     let size = graph.keys().max().unwrap() + 1; // node IDs are not contiguous
     let mut distances_corner1 = vec![usize::MAX; size];
     distances_corner1[corners[0]] = 0;
@@ -56,7 +42,56 @@ pub fn part_one(input: &str) -> Option<u64> {
     Some(center as u64)
 }
 
+fn get_corners(graph: &HashMap<usize, HashSet<usize>>) -> Vec<usize> {
+    let corners: Vec<usize> = graph
+        .iter()
+        .filter(|(_, neighbours)| neighbours.len() == 2)
+        .map(|(&id, _)| id)
+        .collect();
+    corners
+}
+
+fn build_graph(input: &str) -> Graph {
+    let mut graph: Graph = HashMap::new();
+    for line in input.lines() {
+        let split = line.split_once('-').unwrap();
+        let key = split.0.parse::<usize>().unwrap();
+        let neighbours: Vec<usize> = split
+            .1
+            .split(',')
+            .map(|x| x.parse::<usize>().unwrap())
+            .collect();
+        append_bidirectional(&mut graph, key, &neighbours);
+    }
+    graph
+}
+
+/*
+The light with ID 1 goes at coordinates 47,30.
+The light with ID 2 goes at coordinates 29,59.
+The light with ID 3 goes at coordinates 56,35.
+
+Place each corner at 0:0 and check if IDs 1,2,3 have the correct manhattan distance.
+...none of the corners are at 0:0 there is an offset :-D
+*/
+
 pub fn part_two(input: &str) -> Option<u64> {
+    let graph = build_graph(input);
+    let corners = get_corners(&graph);
+    let dist1 = 47usize + 30;
+    let dist2 = 29usize + 59;
+    let dist3 = 56usize + 35;
+    let size = graph.keys().max().unwrap() + 1;
+    for c in corners {
+        println!("Checking if {c} is at 0:0");
+        let mut distances = vec![usize::MAX; size];
+        distances[c] = 0;
+        fill_distances(&graph, &c, 1, &mut distances);
+        println!("{c}: {:?} {:?} {:?}", distances[1], distances[2], distances[3]);
+        if distances[1] == dist1 && distances[2] == dist2 && distances[3] == dist3 {
+            println!("{c} is at 0:0");
+        }
+    }
     None
 }
 
