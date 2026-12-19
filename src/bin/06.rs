@@ -1,3 +1,4 @@
+use advent_of_code::Point;
 use std::collections::{HashMap, HashSet};
 
 advent_of_code::solution!(6);
@@ -25,7 +26,12 @@ pub fn part_one(input: &str) -> Option<u64> {
     let mut distances_corner1 = vec![usize::MAX; size];
     distances_corner1[corners[0]] = 0;
     fill_distances(&graph, &corners[0], 1, &mut distances_corner1);
-    let distance_to_center = distances_corner1.iter().filter(|&&x| x < usize::MAX).max().unwrap() / 2;
+    let distance_to_center = distances_corner1
+        .iter()
+        .filter(|&&x| x < usize::MAX)
+        .max()
+        .unwrap()
+        / 2;
     let corner2 = corners
         .iter()
         .copied()
@@ -82,17 +88,88 @@ pub fn part_two(input: &str) -> Option<u64> {
     let dist2 = 29usize + 59;
     let dist3 = 56usize + 35;
     let size = graph.keys().max().unwrap() + 1;
-    for c in corners {
+    let mut candidates: HashMap<usize, HashSet<Point>> = HashMap::new();
+    /*
+    2. Pick a candidate (x, y) for the top-left corner.
+    3. Check whether the other three corners have candidates at:
+    - (x + square_size, y)
+    - (x, y + square_size)
+    - (x + square_size, y + square_size)
+    4. Verify that all three known lights are inside the square.
+    */
+    let mut square_size = 0i64;
+    for &c in &corners {
         println!("Checking if {c} is at 0:0");
         let mut distances = vec![usize::MAX; size];
         distances[c] = 0;
         fill_distances(&graph, &c, 1, &mut distances);
-        println!("{c}: {:?} {:?} {:?}", distances[1], distances[2], distances[3]);
-        if distances[1] == dist1 && distances[2] == dist2 && distances[3] == dist3 {
-            println!("{c} is at 0:0");
+        square_size = corners
+            .iter()
+            .filter(|&&other| other != c)
+            .map(|&other| distances[other])
+            .min()
+            .unwrap() as i64;
+        println!(
+            "{c}: {:?} {:?} {:?}",
+            distances[1], distances[2], distances[3]
+        );
+        let p1 = get_points_at_distance(Point { x: 47, y: 30 }, distances[1] as i64);
+        let p2 = get_points_at_distance(Point { x: 29, y: 59 }, distances[2] as i64);
+        let p3 = get_points_at_distance(Point { x: 56, y: 35 }, distances[3] as i64);
+        let intersection: HashSet<Point> = p1
+            .intersection(&p2)
+            .filter(|p| p3.contains(*p))
+            .copied()
+            .collect();
+        candidates.insert(c, intersection);
+        //println!("{:?}", intersection);
+        //which coordinate is at d1 from l1, d2 from l2, d3 from l3?
+    }
+    for (&tl_id, tl_points) in &candidates {
+        for tl in tl_points {
+            let tr = Point {
+                x: tl.x + square_size,
+                y: tl.y,
+            };
+            let bl = Point {
+                x: tl.x,
+                y: tl.y + square_size,
+            };
+            let br = Point {
+                x: tl.x + square_size,
+                y: tl.y + square_size,
+            };
+            for (&tr_id, tr_points) in &candidates {
+                if tr_id == tl_id || !tr_points.contains(&tr) {
+                    continue;
+                }
+
+                for (&bl_id, bl_points) in &candidates {
+                    if bl_id == tl_id || bl_id == tr_id || !bl_points.contains(&bl) {
+                        continue;
+                    }
+
+                    println!("tl:{:?}, tr:{:?}, bl:{:?}, br:{:?}", tl, tr, bl, br);
+                }
+            }
         }
     }
     None
+}
+
+fn get_points_at_distance(point: Point, distance: i64) -> HashSet<Point> {
+    let mut result: HashSet<Point> = HashSet::new();
+    for x in -distance..=distance {
+        for y in -distance..=distance {
+            if x.abs() + y.abs() == distance {
+                result.insert(Point {
+                    x: point.x + x,
+                    y: point.y + y,
+                });
+            }
+        }
+    }
+    result
 }
 
 fn fill_distances(graph: &Graph, from: &usize, distance: usize, distances: &mut [usize]) {
