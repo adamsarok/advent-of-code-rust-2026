@@ -4,12 +4,12 @@ pub mod template;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Point {
-    pub x: i64,
-    pub y: i64,
+    pub x: isize,
+    pub y: isize,
 }
 
 impl Point {
-    pub fn manhattan(self, other: Self) -> u64 {
+    pub fn manhattan(self, other: Self) -> usize {
         self.x.abs_diff(other.x) + self.y.abs_diff(other.y)
     }
 }

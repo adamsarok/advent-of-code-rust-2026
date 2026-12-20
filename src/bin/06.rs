@@ -85,7 +85,7 @@ pub fn part_two(input: &str) -> Option<String> {
     - (x, y + square_size)
     - (x + square_size, y + square_size)
     */
-    let mut square_size = 0i64;
+    let mut square_size = 0isize;
     for &c in &corners {
         let distances = distances_from(&graph, c);
         square_size = corners
@@ -93,10 +93,10 @@ pub fn part_two(input: &str) -> Option<String> {
             .filter(|&&other| other != c)
             .map(|&other| distances[other])
             .min()
-            .unwrap() as i64;
-        let p1 = points_at_distance(Point { x: 47, y: 30 }, distances[1] as i64);
-        let p2 = points_at_distance(Point { x: 29, y: 59 }, distances[2] as i64);
-        let p3 = points_at_distance(Point { x: 56, y: 35 }, distances[3] as i64);
+            .unwrap() as isize;
+        let p1 = points_at_distance(Point { x: 47, y: 30 }, distances[1] as isize);
+        let p2 = points_at_distance(Point { x: 29, y: 59 }, distances[2] as isize);
+        let p3 = points_at_distance(Point { x: 56, y: 35 }, distances[3] as isize);
         let intersection: HashSet<Point> = p1
             .intersection(&p2)
             .filter(|p| p3.contains(*p))
@@ -107,8 +107,8 @@ pub fn part_two(input: &str) -> Option<String> {
     }
     let square = find_square(candidates, square_size)?;
     let distances_2026 = distances_from(&graph, 2026);
-    let distance_tl = distances_2026[square.tl_id] as i64;
-    let distance_tr = distances_2026[square.tr_id] as i64;
+    let distance_tl = distances_2026[square.tl_id] as isize;
+    let distance_tr = distances_2026[square.tr_id] as isize;
     let x = (distance_tl - distance_tr + square_size) / 2;
     let y = distance_tl - x;
     Some(format!("{},{}", square.tl.x + x, square.tl.y + y))
@@ -120,7 +120,7 @@ struct Square {
     tl: Point,
 }
 
-fn find_square(candidates: HashMap<usize, HashSet<Point>>, square_size: i64) -> Option<Square> {
+fn find_square(candidates: HashMap<usize, HashSet<Point>>, square_size: isize) -> Option<Square> {
     for (&tl_id, tl_points) in &candidates {
         for tl in tl_points {
             let tr = Point {
@@ -153,11 +153,11 @@ fn find_square(candidates: HashMap<usize, HashSet<Point>>, square_size: i64) -> 
     None
 }
 
-fn points_at_distance(point: Point, distance: i64) -> HashSet<Point> {
+fn points_at_distance(point: Point, distance: isize) -> HashSet<Point> {
     let mut result = HashSet::new();
 
     for dx in -distance..=distance {
-        let offset_y: i64 = distance - dx.abs();
+        let offset_y: isize = distance - dx.abs();
 
         for dy in [offset_y, -offset_y] {
             result.insert(Point {
