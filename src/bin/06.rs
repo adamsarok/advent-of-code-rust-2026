@@ -83,9 +83,6 @@ Place each corner at 0:0 and check if IDs 1,2,3 have the correct manhattan dista
 pub fn part_two(input: &str) -> Option<u64> {
     let graph = build_graph(input);
     let corners = get_corners(&graph);
-    let dist1 = 47usize + 30;
-    let dist2 = 29usize + 59;
-    let dist3 = 56usize + 35;
     let size = graph.keys().max().unwrap() + 1;
     let mut candidates: HashMap<usize, HashSet<Point>> = HashMap::new();
     /*
@@ -97,7 +94,6 @@ pub fn part_two(input: &str) -> Option<u64> {
     */
     let mut square_size = 0i64;
     for &c in &corners {
-        println!("Checking if {c} is at 0:0");
         let mut distances = vec![usize::MAX; size];
         distances[c] = 0;
         fill_distances(&graph, &c, 1, &mut distances);
@@ -107,10 +103,6 @@ pub fn part_two(input: &str) -> Option<u64> {
             .map(|&other| distances[other])
             .min()
             .unwrap() as i64;
-        println!(
-            "{c}: {:?} {:?} {:?}",
-            distances[1], distances[2], distances[3]
-        );
         let p1 = get_points_at_distance(Point { x: 47, y: 30 }, distances[1] as i64);
         let p2 = get_points_at_distance(Point { x: 29, y: 59 }, distances[2] as i64);
         let p3 = get_points_at_distance(Point { x: 56, y: 35 }, distances[3] as i64);
@@ -120,9 +112,27 @@ pub fn part_two(input: &str) -> Option<u64> {
             .copied()
             .collect();
         candidates.insert(c, intersection);
-        //println!("{:?}", intersection);
         //which coordinate is at d1 from l1, d2 from l2, d3 from l3?
     }
+    let square = find_square(candidates, square_size).unwrap();
+    let mut distances_2026 = vec![usize::MAX; size];
+    distances_2026[2026] = 0;
+    fill_distances(&graph, &2026, 1, &mut distances_2026);
+    let distance_tl = distances_2026[square.tl_id] as i64;
+    let distance_tr = distances_2026[square.tr_id] as i64;
+    let x = (distance_tl - distance_tr + square_size) / 2;
+    let y = distance_tl - x;
+    println!("{:?},{:?}", square.tl.x + x, square.tl.y + y);
+    None
+}
+
+struct Square {
+    tl_id: usize,
+    tr_id: usize,
+    tl: Point,
+}
+
+fn find_square(candidates: HashMap<usize, HashSet<Point>>, square_size: i64) -> Option<Square> {
     for (&tl_id, tl_points) in &candidates {
         for tl in tl_points {
             let tr = Point {
@@ -131,10 +141,6 @@ pub fn part_two(input: &str) -> Option<u64> {
             };
             let bl = Point {
                 x: tl.x,
-                y: tl.y + square_size,
-            };
-            let br = Point {
-                x: tl.x + square_size,
                 y: tl.y + square_size,
             };
             for (&tr_id, tr_points) in &candidates {
@@ -147,7 +153,11 @@ pub fn part_two(input: &str) -> Option<u64> {
                         continue;
                     }
 
-                    println!("tl:{:?}, tr:{:?}, bl:{:?}, br:{:?}", tl, tr, bl, br);
+                    return Some(Square {
+                        tl_id,
+                        tr_id,
+                        tl: *tl,
+                    });
                 }
             }
         }
