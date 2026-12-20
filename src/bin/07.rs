@@ -51,18 +51,19 @@ fn parse_instructions(input: &str) -> Instructions {
 
 impl Instruction {
     fn location(&self, instructions: &Instructions) -> Option<Point> {
+        //println!("{:?}", self);
         match self {
             Instruction::At { x, y } => Some(Point { x: *x, y: *y }),
             Instruction::Offset { x, y, from } => {
-                let point_from = instructions[from].location(instructions).unwrap();
+                let point_from = instructions.get(from)?.location(instructions)?;
                 Some(Point {
                     x: point_from.x + x,
                     y: point_from.y + y,
                 })
             }
             Instruction::Between { a, b } => {
-                let point_a = instructions[a].location(instructions).unwrap();
-                let point_b = instructions[b].location(instructions).unwrap();
+                let point_a = instructions.get(a)?.location(instructions)?;
+                let point_b = instructions.get(b)?.location(instructions)?;
                 Some(Point {
                     x: (point_a.x + point_b.x) / 2,
                     y: (point_a.y + point_b.y) / 2,
@@ -74,12 +75,17 @@ impl Instruction {
 
 pub fn part_one(input: &str) -> Option<String> {
     let instructions = parse_instructions(input);
-    let shovel = instructions["SHOVEL"].location(&instructions).unwrap();
+    let shovel = instructions["SHOVEL"].location(&instructions)?;
     Some(format!("{},{}", shovel.x, shovel.y))
 }
 
-pub fn part_two(input: &str) -> Option<u64> {
-    None
+pub fn part_two(input: &str) -> Option<String> {
+    let instructions = parse_instructions(input);
+    // for i in &instructions {
+    //     println!("{:?}", i.1.location(&instructions));
+    // }
+    let shovel = instructions["X"].location(&instructions)?;
+    Some(format!("{},{}", shovel.x, shovel.y))
 }
 
 #[cfg(test)]
