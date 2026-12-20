@@ -1,5 +1,5 @@
 use advent_of_code::Point;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 advent_of_code::solution!(6);
 
@@ -20,11 +20,8 @@ type Graph = HashMap<usize, HashSet<usize>>;
 
 pub fn part_one(input: &str) -> Option<u64> {
     let graph = build_graph(input);
-    let corners = get_corners(&graph);
-    let size = graph.keys().max().unwrap() + 1; // node IDs are not contiguous
-    let mut distances_corner1 = vec![usize::MAX; size];
-    distances_corner1[corners[0]] = 0;
-    fill_distances(&graph, &corners[0], 1, &mut distances_corner1);
+    let corners = corners(&graph);
+    let distances_corner1 = distances_from(&graph, corners[0]);
     let distance_to_center = distances_corner1
         .iter()
         .filter(|&&x| x < usize::MAX)
@@ -36,9 +33,7 @@ pub fn part_one(input: &str) -> Option<u64> {
         .copied()
         .find(|&c| distances_corner1[c] == distance_to_center)
         .unwrap();
-    let mut distances_corner2 = vec![usize::MAX; size];
-    distances_corner2[corner2] = 0;
-    fill_distances(&graph, &corner2, 1, &mut distances_corner2);
+    let distances_corner2 = distances_from(&graph, corner2);
     let center = distances_corner1
         .iter()
         .zip(distances_corner2.iter())
@@ -47,7 +42,7 @@ pub fn part_one(input: &str) -> Option<u64> {
     Some(center as u64)
 }
 
-fn get_corners(graph: &HashMap<usize, HashSet<usize>>) -> Vec<usize> {
+fn corners(graph: &Graph) -> Vec<usize> {
     let corners: Vec<usize> = graph
         .iter()
         .filter(|(_, neighbours)| neighbours.len() == 2)
@@ -59,10 +54,9 @@ fn get_corners(graph: &HashMap<usize, HashSet<usize>>) -> Vec<usize> {
 fn build_graph(input: &str) -> Graph {
     let mut graph: Graph = HashMap::new();
     for line in input.lines() {
-        let split = line.split_once('-').unwrap();
-        let key = split.0.parse::<usize>().unwrap();
-        let neighbours: Vec<usize> = split
-            .1
+        let (key, neighbours) = line.split_once('-').unwrap();
+        let key = key.parse::<usize>().unwrap();
+        let neighbours: Vec<usize> = neighbours
             .split(',')
             .map(|x| x.parse::<usize>().unwrap())
             .collect();
@@ -80,10 +74,9 @@ Place each corner at 0:0 and check if IDs 1,2,3 have the correct manhattan dista
 ...none of the corners are at 0:0, there is an offset :-D
 */
 
-pub fn part_two(input: &str) -> Option<u64> {
+pub fn part_two(input: &str) -> Option<String> {
     let graph = build_graph(input);
-    let corners = get_corners(&graph);
-    let size = graph.keys().max().unwrap() + 1;
+    let corners = corners(&graph);
     let mut candidates: HashMap<usize, HashSet<Point>> = HashMap::new();
     /*
     1. Pick a candidate (x, y) for the top-left corner.
@@ -94,18 +87,16 @@ pub fn part_two(input: &str) -> Option<u64> {
     */
     let mut square_size = 0i64;
     for &c in &corners {
-        let mut distances = vec![usize::MAX; size];
-        distances[c] = 0;
-        fill_distances(&graph, &c, 1, &mut distances);
+        let distances = distances_from(&graph, c);
         square_size = corners
             .iter()
             .filter(|&&other| other != c)
             .map(|&other| distances[other])
             .min()
             .unwrap() as i64;
-        let p1 = get_points_at_distance(Point { x: 47, y: 30 }, distances[1] as i64);
-        let p2 = get_points_at_distance(Point { x: 29, y: 59 }, distances[2] as i64);
-        let p3 = get_points_at_distance(Point { x: 56, y: 35 }, distances[3] as i64);
+        let p1 = points_at_distance(Point { x: 47, y: 30 }, distances[1] as i64);
+        let p2 = points_at_distance(Point { x: 29, y: 59 }, distances[2] as i64);
+        let p3 = points_at_distance(Point { x: 56, y: 35 }, distances[3] as i64);
         let intersection: HashSet<Point> = p1
             .intersection(&p2)
             .filter(|p| p3.contains(*p))
@@ -114,16 +105,13 @@ pub fn part_two(input: &str) -> Option<u64> {
         candidates.insert(c, intersection);
         //which coordinate is at d1 from l1, d2 from l2, d3 from l3?
     }
-    let square = find_square(candidates, square_size).unwrap();
-    let mut distances_2026 = vec![usize::MAX; size];
-    distances_2026[2026] = 0;
-    fill_distances(&graph, &2026, 1, &mut distances_2026);
+    let square = find_square(candidates, square_size)?;
+    let distances_2026 = distances_from(&graph, 2026);
     let distance_tl = distances_2026[square.tl_id] as i64;
     let distance_tr = distances_2026[square.tr_id] as i64;
     let x = (distance_tl - distance_tr + square_size) / 2;
     let y = distance_tl - x;
-    println!("{:?},{:?}", square.tl.x + x, square.tl.y + y);
-    None
+    Some(format!("{},{}", square.tl.x + x, square.tl.y + y))
 }
 
 struct Square {
@@ -165,28 +153,40 @@ fn find_square(candidates: HashMap<usize, HashSet<Point>>, square_size: i64) -> 
     None
 }
 
-fn get_points_at_distance(point: Point, distance: i64) -> HashSet<Point> {
-    let mut result: HashSet<Point> = HashSet::new();
-    for x in -distance..=distance {
-        for y in -distance..=distance {
-            if x.abs() + y.abs() == distance {
-                result.insert(Point {
-                    x: point.x + x,
-                    y: point.y + y,
-                });
-            }
+fn points_at_distance(point: Point, distance: i64) -> HashSet<Point> {
+    let mut result = HashSet::new();
+
+    for dx in -distance..=distance {
+        let offset_y: i64 = distance - dx.abs();
+
+        for dy in [offset_y, -offset_y] {
+            result.insert(Point {
+                x: point.x + dx,
+                y: point.y + dy,
+            });
         }
     }
+
     result
 }
 
-fn fill_distances(graph: &Graph, from: &usize, distance: usize, distances: &mut [usize]) {
-    for &n in &graph[from] {
-        if distance < distances[n] {
-            distances[n] = distance;
-            fill_distances(graph, &n, distance + 1, distances);
+fn distances_from(graph: &Graph, start: usize) -> Vec<usize> {
+    let size = graph.keys().max().unwrap() + 1;
+    let mut distances = vec![usize::MAX; size];
+    let mut queue = VecDeque::from([start]);
+
+    distances[start] = 0;
+
+    while let Some(node) = queue.pop_front() {
+        for &neighbour in &graph[&node] {
+            if distances[neighbour] == usize::MAX {
+                distances[neighbour] = distances[node] + 1;
+                queue.push_back(neighbour);
+            }
         }
     }
+
+    distances
 }
 
 // always use the least restrictive type - by default pass &[] instead of Vec
