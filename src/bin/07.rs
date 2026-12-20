@@ -1,8 +1,12 @@
-use std::collections::HashMap;
-
-use advent_of_code::Point;
-
 advent_of_code::solution!(7);
+
+#[path = "07/part_one.rs"]
+mod part_one;
+#[path = "07/part_two.rs"]
+mod part_two;
+
+pub use part_one::part_one;
+pub use part_two::part_two;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Instruction {
@@ -11,81 +15,37 @@ enum Instruction {
     Between { a: String, b: String },
 }
 
-type Instructions = HashMap<String, Instruction>;
-
 fn parse_coordinates(pair: &str) -> (isize, isize) {
     let (x, y) = pair.split_once(',').expect("expected x,y");
     (x.parse().expect("invalid x"), y.parse().expect("invalid y"))
 }
 
-fn parse_instructions(input: &str) -> Instructions {
-    input
-        .lines()
-        .map(|line| {
-            let (key, instruction) = line
-                .split_once(" is ")
-                .expect("expected name is instruction");
-            let instruction = if let Some(pair) = instruction.strip_prefix("at ") {
-                let (x, y) = parse_coordinates(pair);
-                Instruction::At { x, y }
-            } else if let Some(names) = instruction.strip_prefix("between ") {
-                let (a, b) = names.split_once(" and ").expect("expected two names");
-                Instruction::Between {
-                    a: a.into(),
-                    b: b.into(),
-                }
-            } else if let Some((pair, from)) = instruction.split_once(" from ") {
-                let (x, y) = parse_coordinates(pair);
-                Instruction::Offset {
-                    x,
-                    y,
-                    from: from.into(),
-                }
-            } else {
-                panic!("Unknown instruction {instruction}");
-            };
-            (key.into(), instruction)
-        })
-        .collect()
-}
-
-impl Instruction {
-    fn location(&self, instructions: &Instructions) -> Option<Point> {
-        //println!("{:?}", self);
-        match self {
-            Instruction::At { x, y } => Some(Point { x: *x, y: *y }),
-            Instruction::Offset { x, y, from } => {
-                let point_from = instructions.get(from)?.location(instructions)?;
-                Some(Point {
-                    x: point_from.x + x,
-                    y: point_from.y + y,
-                })
+fn parse_instructions(input: &str) -> impl Iterator<Item = (String, Instruction)> + '_ {
+    input.lines().map(|line| {
+        let (key, instruction) = line
+            .split_once(" is ")
+            .expect("expected name is instruction");
+        let instruction = if let Some(pair) = instruction.strip_prefix("at ") {
+            let (x, y) = parse_coordinates(pair);
+            Instruction::At { x, y }
+        } else if let Some(names) = instruction.strip_prefix("between ") {
+            let (a, b) = names.split_once(" and ").expect("expected two names");
+            Instruction::Between {
+                a: a.into(),
+                b: b.into(),
             }
-            Instruction::Between { a, b } => {
-                let point_a = instructions.get(a)?.location(instructions)?;
-                let point_b = instructions.get(b)?.location(instructions)?;
-                Some(Point {
-                    x: (point_a.x + point_b.x) / 2,
-                    y: (point_a.y + point_b.y) / 2,
-                })
+        } else if let Some((pair, from)) = instruction.split_once(" from ") {
+            let (x, y) = parse_coordinates(pair);
+            Instruction::Offset {
+                x,
+                y,
+                from: from.into(),
             }
-        }
-    }
-}
-
-pub fn part_one(input: &str) -> Option<String> {
-    let instructions = parse_instructions(input);
-    let shovel = instructions["SHOVEL"].location(&instructions)?;
-    Some(format!("{},{}", shovel.x, shovel.y))
-}
-
-pub fn part_two(input: &str) -> Option<String> {
-    let instructions = parse_instructions(input);
-    // for i in &instructions {
-    //     println!("{:?}", i.1.location(&instructions));
-    // }
-    let shovel = instructions["X"].location(&instructions)?;
-    Some(format!("{},{}", shovel.x, shovel.y))
+        } else {
+            panic!("Unknown instruction {instruction}");
+        };
+        (key.into(), instruction)
+    })
 }
 
 #[cfg(test)]
