@@ -1,4 +1,4 @@
-use super::{parse_instructions, Instruction};
+use super::{Instruction, parse_instructions};
 use advent_of_code::Point;
 use std::collections::HashMap;
 

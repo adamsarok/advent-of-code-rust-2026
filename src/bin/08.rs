@@ -1,12 +1,4 @@
-use std::fmt::format;
-
 advent_of_code::solution!(8);
-
-/*
-Seed: abcde
-Password start: 60
-Password length: 8
-*/
 
 pub fn part_one(input: &str) -> Option<String> {
     let mut values = input.lines().map(|line| line.split_once(": ").unwrap().1);
@@ -21,11 +13,11 @@ fn pass(seed: &str, start: usize, length: usize) -> String {
     let mut pass = seed.to_string();
     let mut i = 1;
     while pass.len() < start + length {
-        let append: String = pass[i-1..i*2-1].chars().rev().collect();
+        let append: String = pass[i - 1..i * 2 - 1].chars().rev().collect();
         pass.push_str(&append);
         i += 1;
     }
-    pass = pass[start-1..start + length-1].to_string();
+    pass = pass[start - 1..start + length - 1].to_string();
     pass
 }
 
