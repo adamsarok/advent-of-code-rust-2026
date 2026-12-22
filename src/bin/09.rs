@@ -162,6 +162,11 @@ pub fn part_two(input: &str) -> Option<u64> {
 }
 
 fn solve(grid: Grid) -> Option<Grid> {
+    let full_loop_size = grid
+        .iter()
+        .flatten()
+        .filter(|&&cell| cell != Cell::Wall)
+        .count();
     let mut stack = vec![grid];
     'search: while let Some(mut grid) = stack.pop() {
         //fill all mandatory pipes (again)
@@ -186,8 +191,14 @@ fn solve(grid: Grid) -> Option<Grid> {
                 }
             }
         }
-        if min_combinations.is_empty() && continuous(&grid) {
-            return Some(grid);
+        let loop_size = loop_size(&grid);
+        if loop_size.is_some() {
+            if loop_size.unwrap() < full_loop_size {
+                continue 'search; //premature loop - some cells are left empty
+            } else {
+                //if min_combinations.is_empty() && continuous(&grid) {
+                return Some(grid);
+            }
         }
         for c in min_combinations {
             let mut copy = grid.clone();
@@ -198,20 +209,12 @@ fn solve(grid: Grid) -> Option<Grid> {
     None
 }
 
-fn continuous(grid: &Grid) -> bool {
-    let count = grid
-        .iter()
-        .flatten()
-        .filter(|&&cell| cell != Cell::Wall)
-        .count();
+fn loop_size(grid: &Grid) -> Option<usize> {
     let mut x = 0usize;
     let mut y = 0usize;
     let mut i = 0usize;
     let mut dir_from = Direction::Up;
     loop {
-        if i >= count {
-            return true;
-        }
         i += 1;
         let next: Vec<&Direction> = grid[y][x]
             .ends()
@@ -219,41 +222,28 @@ fn continuous(grid: &Grid) -> bool {
             .filter(|&&d| d != dir_from)
             .collect();
         if next.len() == 0 {
-            return false;
+            return None; //not a loop yet
         }
         match next.iter().next().unwrap() {
-            //check that target cells matches our incoming direction
             Direction::Up => {
-                y = y.wrapping_add_signed(-1);
-                if y >= grid.len() || !grid[y][x].ends().contains(&Direction::Down) {
-                    return false;
-                }
+                y -= 1;
                 dir_from = Direction::Down;
             }
             Direction::Right => {
                 x += 1;
-                if x >= grid[y].len() || !grid[y][x].ends().contains(&Direction::Left) {
-                    return false;
-                }
                 dir_from = Direction::Left;
             }
             Direction::Down => {
                 y += 1;
-                if y >= grid.len() || !grid[y][x].ends().contains(&Direction::Up) {
-                    return false;
-                }
                 dir_from = Direction::Up;
             }
             Direction::Left => {
-                x = x.wrapping_add_signed(-1);
-                if x >= grid[y].len() || !grid[y][x].ends().contains(&Direction::Right) {
-                    return false;
-                }
+                x -= 1;
                 dir_from = Direction::Right;
             }
         }
         if x == 0 && y == 0 {
-            return i == count;
+            return Some(i);
         }
     }
 }
