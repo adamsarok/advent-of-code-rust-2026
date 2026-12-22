@@ -149,9 +149,6 @@ fn fill_forced_pipes(grid: &mut Vec<Vec<Cell>>) {
     }
 }
 
-//1. get forced pipes
-//2. find cell with least possible combinations
-//3. place pipe - if illegal setup backtrack
 pub fn part_two(input: &str) -> Option<u64> {
     let mut grid: Grid = input
         .lines()
@@ -161,91 +158,84 @@ pub fn part_two(input: &str) -> Option<u64> {
     Some(score(grid))
 }
 
-fn solve(grid: Grid) -> Option<Grid> {
+#[derive(Clone)]
+struct State {
+    grid: Grid,
+    last_x: usize,
+    last_y: usize,
+    steps: usize,
+    next: (usize, usize),
+    dir_from: Direction,
+}
+
+impl State {
+    fn from_grid(grid: Grid) -> Self {
+        let mut state = Self {
+            grid,
+            last_x: 0,
+            last_y: 0,
+            steps: 0,
+            next: (0, 0),
+            dir_from: Direction::Up,
+        };
+        state.advance();
+        state
+    }
+
+    fn closed(&self) -> bool {
+        self.steps > 0 && self.next == (0, 0)
+    }
+
+    fn advance(&mut self) {
+        use Direction::*;
+        while !self.closed() {
+            let (x, y) = self.next;
+            let Some(&exit) = self.grid[y][x].ends().iter().find(|&&d| d != self.dir_from) else {
+                break;
+            };
+            self.last_x = x;
+            self.last_y = y;
+            self.steps += 1;
+            (self.next, self.dir_from) = match exit {
+                Up => ((x, y - 1), Down),
+                Right => ((x + 1, y), Left),
+                Down => ((x, y + 1), Up),
+                Left => ((x - 1, y), Right),
+            };
+        }
+    }
+}
+
+fn solve(mut grid: Grid) -> Option<Grid> {
     let full_loop_size = grid
         .iter()
         .flatten()
         .filter(|&&cell| cell != Cell::Wall)
         .count();
-    let mut stack = vec![grid];
-    'search: while let Some(mut grid) = stack.pop() {
-        //fill all mandatory pipes (again)
-        fill_forced_pipes(&mut grid);
-        //find cell with least possible combinations
-        let mut min_combinations: Vec<Cell> = vec![];
-        let mut candidate_x = 0usize;
-        let mut candidate_y = 0usize;
-        for y in 0..grid.len() {
-            for x in 0..grid[y].len() {
-                if grid[y][x] == Cell::Empty {
-                    let comb = pipes(&grid, x, y);
-                    if comb.len() == 0 {
-                        //if combinations = 0 -> illegal configuration, backtrack
-                        continue 'search;
-                    }
-                    if comb.len() < min_combinations.len() || min_combinations.len() == 0 {
-                        min_combinations = comb;
-                        candidate_x = x;
-                        candidate_y = y
-                    }
-                }
+    fill_forced_pipes(&mut grid);
+    let mut stack = vec![State::from_grid(grid)];
+    let mut max = 0usize;
+    while let Some(state) = stack.pop() {
+        max = max.max(state.steps);
+        println!("{:?}/{:?}", max, full_loop_size);
+        if state.closed() {
+            if state.steps == full_loop_size {
+                return Some(state.grid);
             }
+            continue;
         }
-        let loop_size = loop_size(&grid);
-        if loop_size.is_some() {
-            if loop_size.unwrap() < full_loop_size {
-                continue 'search; //premature loop - some cells are left empty
-            } else {
-                //if min_combinations.is_empty() && continuous(&grid) {
-                return Some(grid);
-            }
+        let (x, y) = state.next;
+        if state.grid[y][x] != Cell::Empty {
+            continue;
         }
-        for c in min_combinations {
-            let mut copy = grid.clone();
-            copy[candidate_y][candidate_x] = c;
-            stack.push(copy);
+        for pipe in pipes(&state.grid, x, y) {
+            let mut branch = state.clone();
+            branch.grid[y][x] = pipe;
+            branch.advance();
+            stack.push(branch);
         }
     }
     None
-}
-
-fn loop_size(grid: &Grid) -> Option<usize> {
-    let mut x = 0usize;
-    let mut y = 0usize;
-    let mut i = 0usize;
-    let mut dir_from = Direction::Up;
-    loop {
-        i += 1;
-        let next: Vec<&Direction> = grid[y][x]
-            .ends()
-            .iter()
-            .filter(|&&d| d != dir_from)
-            .collect();
-        if next.len() == 0 {
-            return None; //not a loop yet
-        }
-        match next.iter().next().unwrap() {
-            Direction::Up => {
-                y -= 1;
-                dir_from = Direction::Down;
-            }
-            Direction::Right => {
-                x += 1;
-                dir_from = Direction::Left;
-            }
-            Direction::Down => {
-                y += 1;
-                dir_from = Direction::Up;
-            }
-            Direction::Left => {
-                x -= 1;
-                dir_from = Direction::Right;
-            }
-        }
-        if x == 0 && y == 0 {
-            return Some(i);
-        }
-    }
 }
 
 fn score(grid: Grid) -> u64 {
