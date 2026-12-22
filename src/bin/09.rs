@@ -1,7 +1,3 @@
-use std::cell;
-
-use advent_of_code::template::commands::solve;
-
 advent_of_code::solution!(9);
 
 type Grid = Vec<Vec<Cell>>;
@@ -124,23 +120,22 @@ fn pipes(grid: &Grid, x: usize, y: usize) -> Vec<Cell> {
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
-    let grid = grid_forced_pipes(input);
-    Some(score(grid))
-}
-
-fn grid_forced_pipes(input: &str) -> Vec<Vec<Cell>> {
     let mut grid: Grid = input
         .lines()
         .map(|line| line.chars().map(Cell::from).collect())
         .collect();
+    fill_forced_pipes(&mut grid);
+    Some(score(grid))
+}
+
+fn fill_forced_pipes(grid: &mut Vec<Vec<Cell>>) {
     loop {
         let mut changed = false;
         //check in a cross pattern if there are any neighbours which restrict possible tiles
         for y in 0..grid.len() {
             for x in 0..grid[y].len() {
-                if grid[y][x] == Cell::Empty
-                {
-                    let fits = pipes(&grid, x, y);
+                if grid[y][x] == Cell::Empty {
+                    let fits = pipes(&*grid, x, y);
                     if fits.len() == 1 {
                         grid[y][x] = fits[0];
                         changed = true;
@@ -152,54 +147,60 @@ fn grid_forced_pipes(input: &str) -> Vec<Vec<Cell>> {
             break;
         }
     }
-    grid
 }
 
 //1. get forced pipes
 //2. find cell with least possible combinations
 //3. place pipe - if illegal setup backtrack
 pub fn part_two(input: &str) -> Option<u64> {
-    let mut grid = grid_forced_pipes(input);
+    let mut grid: Grid = input
+        .lines()
+        .map(|line| line.chars().map(Cell::from).collect())
+        .collect();
     grid = solve(grid)?;
     Some(score(grid))
 }
 
 fn solve(grid: Grid) -> Option<Grid> {
-    //find cell with least possible combinations
-    let mut min_combinations: Vec<Cell> = vec![];
-    let mut candidate_x = 0usize;
-    let mut candidate_y = 0usize;
-    for y in 0..grid.len() {
-        for x in 0..grid[y].len() {
-            if grid[y][x] == Cell::Empty {
-                let comb = pipes(&grid, x, y);
-                if comb.len() == 0 {
-                    //if combinations = 0 -> illegal configuration, backtrack
-                    return None;
-                }
-                if comb.len() < min_combinations.len() || min_combinations.len() == 0 {
-                    min_combinations = comb;
-                    candidate_x = x;
-                    candidate_y = y
+    let mut stack = vec![grid];
+    'search: while let Some(mut grid) = stack.pop() {
+        //fill all mandatory pipes (again)
+        fill_forced_pipes(&mut grid);
+        //find cell with least possible combinations
+        let mut min_combinations: Vec<Cell> = vec![];
+        let mut candidate_x = 0usize;
+        let mut candidate_y = 0usize;
+        for y in 0..grid.len() {
+            for x in 0..grid[y].len() {
+                if grid[y][x] == Cell::Empty {
+                    let comb = pipes(&grid, x, y);
+                    if comb.len() == 0 {
+                        //if combinations = 0 -> illegal configuration, backtrack
+                        continue 'search;
+                    }
+                    if comb.len() < min_combinations.len() || min_combinations.len() == 0 {
+                        min_combinations = comb;
+                        candidate_x = x;
+                        candidate_y = y
+                    }
                 }
             }
         }
-    }
-    if min_combinations.is_empty() {
-        return Some(grid); // TODO: verify single continuous loop
-    }
-    for c in min_combinations {
-        let mut copy = grid.clone();
-        copy[candidate_y][candidate_x] = c;
-        if let Some(solution) = solve(copy) && continuous(&solution) {
-            return Some(solution);
+        if min_combinations.is_empty() && continuous(&grid) {
+            return Some(grid);
+        }
+        for c in min_combinations {
+            let mut copy = grid.clone();
+            copy[candidate_y][candidate_x] = c;
+            stack.push(copy);
         }
     }
     None
 }
 
 fn continuous(grid: &Grid) -> bool {
-    let count = grid.iter()
+    let count = grid
+        .iter()
         .flatten()
         .filter(|&&cell| cell != Cell::Wall)
         .count();
@@ -212,7 +213,11 @@ fn continuous(grid: &Grid) -> bool {
             return true;
         }
         i += 1;
-        let next: Vec<&Direction> = grid[y][x].ends().iter().filter(|&&d| d != dir_from).collect();
+        let next: Vec<&Direction> = grid[y][x]
+            .ends()
+            .iter()
+            .filter(|&&d| d != dir_from)
+            .collect();
         if next.len() == 0 {
             return false;
         }
@@ -224,28 +229,28 @@ fn continuous(grid: &Grid) -> bool {
                     return false;
                 }
                 dir_from = Direction::Down;
-            },
+            }
             Direction::Right => {
                 x += 1;
                 if x >= grid[y].len() || !grid[y][x].ends().contains(&Direction::Left) {
                     return false;
                 }
                 dir_from = Direction::Left;
-            },
-            Direction::Down =>  {
+            }
+            Direction::Down => {
                 y += 1;
                 if y >= grid.len() || !grid[y][x].ends().contains(&Direction::Up) {
                     return false;
                 }
                 dir_from = Direction::Up;
-            },
-            Direction::Left =>  {
+            }
+            Direction::Left => {
                 x = x.wrapping_add_signed(-1);
                 if x >= grid[y].len() || !grid[y][x].ends().contains(&Direction::Right) {
                     return false;
                 }
                 dir_from = Direction::Right;
-            },
+            }
         }
         if x == 0 && y == 0 {
             return i == count;
