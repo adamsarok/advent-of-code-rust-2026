@@ -191,7 +191,6 @@ fn solve(grid: Grid) -> Option<Grid> {
     for c in min_combinations {
         let mut copy = grid.clone();
         copy[candidate_y][candidate_x] = c;
-        println!("Testing {:?} at {candidate_x}:{candidate_y}", c);
         if let Some(solution) = solve(copy) && continuous(&solution) {
             return Some(solution);
         }
@@ -207,12 +206,13 @@ fn continuous(grid: &Grid) -> bool {
     let mut x = 0usize;
     let mut y = 0usize;
     let mut i = 0usize;
+    let mut dir_from = Direction::Up;
     loop {
         if i >= count {
             return true;
         }
         i += 1;
-        let next = grid[y][x].ends();
+        let next: Vec<&Direction> = grid[y][x].ends().iter().filter(|&&d| d != dir_from).collect();
         if next.len() == 0 {
             return false;
         }
@@ -223,25 +223,32 @@ fn continuous(grid: &Grid) -> bool {
                 if y >= grid.len() || !grid[y][x].ends().contains(&Direction::Down) {
                     return false;
                 }
+                dir_from = Direction::Down;
             },
             Direction::Right => {
                 x += 1;
                 if x >= grid[y].len() || !grid[y][x].ends().contains(&Direction::Left) {
                     return false;
                 }
+                dir_from = Direction::Left;
             },
             Direction::Down =>  {
                 y += 1;
                 if y >= grid.len() || !grid[y][x].ends().contains(&Direction::Up) {
                     return false;
                 }
+                dir_from = Direction::Up;
             },
             Direction::Left =>  {
                 x = x.wrapping_add_signed(-1);
                 if x >= grid[y].len() || !grid[y][x].ends().contains(&Direction::Right) {
                     return false;
                 }
+                dir_from = Direction::Right;
             },
+        }
+        if x == 0 && y == 0 {
+            return i == count;
         }
     }
 }
