@@ -186,6 +186,17 @@ impl State {
         self.steps > 0 && self.next == (0, 0)
     }
 
+    fn invalid_neighbour(&self, x: usize, y: usize) -> bool {
+        [(0, -1), (-1, 0), (1, 0), (0, 1)]
+            .into_iter()
+            .any(|(dx, dy)| {
+                let nx = x.wrapping_add_signed(dx);
+                let ny = y.wrapping_add_signed(dy);
+                self.grid.get(ny).and_then(|row| row.get(nx)) == Some(&Cell::Empty)
+                    && pipes(&self.grid, nx, ny).is_empty()
+            })
+    }
+
     fn advance(&mut self) {
         use Direction::*;
         while !self.closed() {
@@ -215,9 +226,11 @@ fn solve(mut grid: Grid) -> Option<Grid> {
     fill_forced_pipes(&mut grid);
     let mut stack = vec![State::from_grid(grid)];
     let mut max = 0usize;
-    while let Some(state) = stack.pop() {
-        max = max.max(state.steps);
-        println!("{:?}/{:?}", max, full_loop_size);
+    while let Some(mut state) = stack.pop() {
+        if state.steps > max {
+            max = state.steps;
+            println!("{max}/{full_loop_size}");
+        }
         if state.closed() {
             if state.steps == full_loop_size {
                 return Some(state.grid);
@@ -228,11 +241,22 @@ fn solve(mut grid: Grid) -> Option<Grid> {
         if state.grid[y][x] != Cell::Empty {
             continue;
         }
-        for pipe in pipes(&state.grid, x, y) {
+        let next_pipes = pipes(&state.grid, x, y);
+        if let [pipe] = next_pipes.as_slice() {
+            state.grid[y][x] = *pipe;
+            if !state.invalid_neighbour(x, y) {
+                state.advance();
+                stack.push(state); //short circuit without cloning
+            }
+            continue;
+        }
+        for pipe in next_pipes {
             let mut branch = state.clone();
             branch.grid[y][x] = pipe;
-            branch.advance();
-            stack.push(branch);
+            if !branch.invalid_neighbour(x, y) {
+                branch.advance();
+                stack.push(branch);
+            }
         }
     }
     None
