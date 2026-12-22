@@ -158,61 +158,86 @@ pub fn part_two(input: &str) -> Option<u64> {
     Some(score(grid))
 }
 
-#[derive(Clone)]
-struct State {
-    grid: Grid,
-    last_x: usize,
-    last_y: usize,
-    steps: usize,
-    next: (usize, usize),
-    dir_from: Direction,
+fn step(x: usize, y: usize, exit: Direction) -> ((usize, usize), Direction) {
+    use Direction::*;
+    match exit {
+        Up => ((x, y - 1), Down),
+        Right => ((x + 1, y), Left),
+        Down => ((x, y + 1), Up),
+        Left => ((x - 1, y), Right),
+    }
 }
 
-impl State {
-    fn from_grid(grid: Grid) -> Self {
-        let mut state = Self {
-            grid,
-            last_x: 0,
-            last_y: 0,
-            steps: 0,
-            next: (0, 0),
-            dir_from: Direction::Up,
-        };
-        state.advance();
-        state
+fn closes_short_loop(grid: &Grid, start: (usize, usize), total: usize) -> bool {
+    let (mut x, mut y) = start;
+    let mut from = None;
+    let mut count = 0;
+    while let Some(&exit) = grid[y][x].ends().iter().find(|&&d| Some(d) != from) {
+        let (next, incoming) = step(x, y, exit);
+        count += 1;
+        if next == start {
+            return count < total;
+        }
+        (x, y) = next;
+        from = Some(incoming);
     }
+    false
+}
 
-    fn closed(&self) -> bool {
-        self.steps > 0 && self.next == (0, 0)
+// A failed placement invalidates this entire trial grid.
+fn place(grid: &mut Grid, x: usize, y: usize, pipe: Cell, total: usize) -> bool {
+    let mut pending = vec![(x, y, pipe)];
+    while let Some((x, y, pipe)) = pending.pop() {
+        if grid[y][x] != Cell::Empty {
+            if grid[y][x] != pipe {
+                return false; //conflicting requirement
+            }
+            continue; //duplicate requirement, already placed
+        }
+        grid[y][x] = pipe;
+        if closes_short_loop(grid, (x, y), total) {
+            return false;
+        }
+        for (dx, dy) in [(0, -1), (-1, 0), (1, 0), (0, 1)] {
+            let nx = x.wrapping_add_signed(dx);
+            let ny = y.wrapping_add_signed(dy);
+            if grid.get(ny).and_then(|row| row.get(nx)) != Some(&Cell::Empty) {
+                continue;
+            }
+            match pipes(grid, nx, ny).as_slice() {
+                [] => return false,                //0 candidates - contradiction
+                [p] => pending.push((nx, ny, *p)), //1 candidate - mandatory placement
+                _ => {} //1+ candidates - would need to guess, can only happen in outer loop
+            }
+        }
     }
+    true
+}
 
-    fn invalid_neighbour(&self, x: usize, y: usize) -> bool {
-        [(0, -1), (-1, 0), (1, 0), (0, 1)]
-            .into_iter()
-            .any(|(dx, dy)| {
-                let nx = x.wrapping_add_signed(dx);
-                let ny = y.wrapping_add_signed(dy);
-                self.grid.get(ny).and_then(|row| row.get(nx)) == Some(&Cell::Empty)
-                    && pipes(&self.grid, nx, ny).is_empty()
-            })
-    }
-
-    fn advance(&mut self) {
-        use Direction::*;
-        while !self.closed() {
-            let (x, y) = self.next;
-            let Some(&exit) = self.grid[y][x].ends().iter().find(|&&d| d != self.dir_from) else {
-                break;
-            };
-            self.last_x = x;
-            self.last_y = y;
-            self.steps += 1;
-            (self.next, self.dir_from) = match exit {
-                Up => ((x, y - 1), Down),
-                Right => ((x + 1, y), Left),
-                Down => ((x, y + 1), Up),
-                Left => ((x - 1, y), Right),
-            };
+// Try each candidate with its forced consequences. Only commit a candidate if there is one valid candidate.
+fn probe(grid: &mut Grid, total: usize) -> Option<()> {
+    let mut trial = grid.clone();
+    loop {
+        let mut changed = false;
+        for y in 0..grid.len() {
+            for x in 0..grid[y].len() {
+                if grid[y][x] != Cell::Empty {
+                    continue;
+                }
+                let mut valid = pipes(grid, x, y).into_iter().filter(|&p| {
+                    trial.clone_from(grid);
+                    place(&mut trial, x, y, p, total)
+                });
+                let first = valid.next()?;
+                // Only commit a candidate if there is one valid candidate. Otherwise a better move exists.
+                if valid.next().is_none() {
+                    place(grid, x, y, first, total).then_some(())?;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            return Some(());
         }
     }
 }
@@ -224,42 +249,8 @@ fn solve(mut grid: Grid) -> Option<Grid> {
         .filter(|&&cell| cell != Cell::Wall)
         .count();
     fill_forced_pipes(&mut grid);
-    let mut stack = vec![State::from_grid(grid)];
-    let mut max = 0usize;
-    while let Some(mut state) = stack.pop() {
-        if state.steps > max {
-            max = state.steps;
-            println!("{max}/{full_loop_size}");
-        }
-        if state.closed() {
-            if state.steps == full_loop_size {
-                return Some(state.grid);
-            }
-            continue;
-        }
-        let (x, y) = state.next;
-        if state.grid[y][x] != Cell::Empty {
-            continue;
-        }
-        let next_pipes = pipes(&state.grid, x, y);
-        if let [pipe] = next_pipes.as_slice() {
-            state.grid[y][x] = *pipe;
-            if !state.invalid_neighbour(x, y) {
-                state.advance();
-                stack.push(state); //short circuit without cloning
-            }
-            continue;
-        }
-        for pipe in next_pipes {
-            let mut branch = state.clone();
-            branch.grid[y][x] = pipe;
-            if !branch.invalid_neighbour(x, y) {
-                branch.advance();
-                stack.push(branch);
-            }
-        }
-    }
-    None
+    probe(&mut grid, full_loop_size)?;
+    Some(grid)
 }
 
 fn score(grid: Grid) -> u64 {
