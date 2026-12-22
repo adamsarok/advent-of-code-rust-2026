@@ -60,21 +60,25 @@ impl Cell {
     ];
 
     fn connection(self, side: Direction) -> Connection {
-        use Direction::*;
-        let ends = match self {
-            Self::Empty => return Connection::Unknown,
-            Self::Wall => return Connection::Blocked,
-            Self::Vertical => [Up, Down],
-            Self::Horizontal => [Left, Right],
-            Self::DownRight => [Down, Right],
-            Self::DownLeft => [Down, Left],
-            Self::UpRight => [Up, Right],
-            Self::UpLeft => [Up, Left],
-        };
-        if ends.contains(&side) {
+        if self == Self::Empty {
+            Connection::Unknown
+        } else if self.ends().contains(&side) {
             Connection::Required
         } else {
             Connection::Blocked
+        }
+    }
+
+    fn ends(self) -> &'static [Direction] {
+        use Direction::*;
+        match self {
+            Self::Empty | Self::Wall => &[],
+            Self::Vertical => &[Up, Down],
+            Self::Horizontal => &[Left, Right],
+            Self::DownRight => &[Down, Right],
+            Self::DownLeft => &[Down, Left],
+            Self::UpRight => &[Up, Right],
+            Self::UpLeft => &[Up, Left],
         }
     }
 
@@ -181,15 +185,65 @@ fn solve(grid: Grid) -> Option<Grid> {
             }
         }
     }
+    if min_combinations.is_empty() {
+        return Some(grid); // TODO: verify single continuous loop
+    }
     for c in min_combinations {
         let mut copy = grid.clone();
         copy[candidate_y][candidate_x] = c;
         println!("Testing {:?} at {candidate_x}:{candidate_y}", c);
-        if let Some(solution) = solve(copy) {
+        if let Some(solution) = solve(copy) && continuous(&solution) {
             return Some(solution);
         }
     }
-    Some(grid)
+    None
+}
+
+fn continuous(grid: &Grid) -> bool {
+    let count = grid.iter()
+        .flatten()
+        .filter(|&&cell| cell != Cell::Wall)
+        .count();
+    let mut x = 0usize;
+    let mut y = 0usize;
+    let mut i = 0usize;
+    loop {
+        if i >= count {
+            return true;
+        }
+        i += 1;
+        let next = grid[y][x].ends();
+        if next.len() == 0 {
+            return false;
+        }
+        match next.iter().next().unwrap() {
+            //check that target cells matches our incoming direction
+            Direction::Up => {
+                y = y.wrapping_add_signed(-1);
+                if y >= grid.len() || !grid[y][x].ends().contains(&Direction::Down) {
+                    return false;
+                }
+            },
+            Direction::Right => {
+                x += 1;
+                if x >= grid[y].len() || !grid[y][x].ends().contains(&Direction::Left) {
+                    return false;
+                }
+            },
+            Direction::Down =>  {
+                y += 1;
+                if y >= grid.len() || !grid[y][x].ends().contains(&Direction::Up) {
+                    return false;
+                }
+            },
+            Direction::Left =>  {
+                x = x.wrapping_add_signed(-1);
+                if x >= grid[y].len() || !grid[y][x].ends().contains(&Direction::Right) {
+                    return false;
+                }
+            },
+        }
+    }
 }
 
 fn score(grid: Grid) -> u64 {
@@ -215,6 +269,6 @@ mod tests {
     #[test]
     fn test_part_two() {
         let result = part_two(&advent_of_code::template::read_file("examples", DAY));
-        assert_eq!(result, None);
+        assert_eq!(result, Some(2663193));
     }
 }
