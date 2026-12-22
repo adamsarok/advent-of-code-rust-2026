@@ -1,3 +1,7 @@
+use std::cell;
+
+use advent_of_code::template::commands::solve;
+
 advent_of_code::solution!(9);
 
 type Grid = Vec<Vec<Cell>>;
@@ -87,7 +91,7 @@ impl Cell {
     }
 }
 
-fn forced_pipe(grid: &Grid, x: usize, y: usize) -> Option<Cell> {
+fn pipes(grid: &Grid, x: usize, y: usize) -> Vec<Cell> {
     use Direction::*;
 
     // wrapping_add_signed allows adding negative offsets without panicking on underflow
@@ -103,18 +107,24 @@ fn forced_pipe(grid: &Grid, x: usize, y: usize) -> Option<Cell> {
         (Down, at(0, 1).connection(Up)),
         (Left, at(-1, 0).connection(Right)),
     ];
-    let mut fits = Cell::PIPES.into_iter().filter(|pipe| {
-        constraints.iter().all(|&(side, required)| match required {
-            Connection::Unknown => true,
-            Connection::Required => pipe.connection(side) == Connection::Required,
-            Connection::Blocked => pipe.connection(side) == Connection::Blocked,
+    Cell::PIPES
+        .into_iter()
+        .filter(|pipe| {
+            constraints.iter().all(|&(side, required)| match required {
+                Connection::Unknown => true,
+                Connection::Required => pipe.connection(side) == Connection::Required,
+                Connection::Blocked => pipe.connection(side) == Connection::Blocked,
+            })
         })
-    });
-    let first = fits.next()?;
-    fits.next().is_none().then_some(first)
+        .collect()
 }
 
 pub fn part_one(input: &str) -> Option<u64> {
+    let grid = grid_forced_pipes(input);
+    Some(score(grid))
+}
+
+fn grid_forced_pipes(input: &str) -> Vec<Vec<Cell>> {
     let mut grid: Grid = input
         .lines()
         .map(|line| line.chars().map(Cell::from).collect())
@@ -125,10 +135,12 @@ pub fn part_one(input: &str) -> Option<u64> {
         for y in 0..grid.len() {
             for x in 0..grid[y].len() {
                 if grid[y][x] == Cell::Empty
-                    && let Some(pipe) = forced_pipe(&grid, x, y)
                 {
-                    grid[y][x] = pipe;
-                    changed = true;
+                    let fits = pipes(&grid, x, y);
+                    if fits.len() == 1 {
+                        grid[y][x] = fits[0];
+                        changed = true;
+                    }
                 }
             }
         }
@@ -136,11 +148,48 @@ pub fn part_one(input: &str) -> Option<u64> {
             break;
         }
     }
+    grid
+}
+
+//1. get forced pipes
+//2. find cell with least possible combinations
+//3. place pipe - if illegal setup backtrack
+pub fn part_two(input: &str) -> Option<u64> {
+    let mut grid = grid_forced_pipes(input);
+    grid = solve(grid)?;
     Some(score(grid))
 }
 
-pub fn part_two(input: &str) -> Option<u64> {
-    None
+fn solve(grid: Grid) -> Option<Grid> {
+    //find cell with least possible combinations
+    let mut min_combinations: Vec<Cell> = vec![];
+    let mut candidate_x = 0usize;
+    let mut candidate_y = 0usize;
+    for y in 0..grid.len() {
+        for x in 0..grid[y].len() {
+            if grid[y][x] == Cell::Empty {
+                let comb = pipes(&grid, x, y);
+                if comb.len() == 0 {
+                    //if combinations = 0 -> illegal configuration, backtrack
+                    return None;
+                }
+                if comb.len() < min_combinations.len() || min_combinations.len() == 0 {
+                    min_combinations = comb;
+                    candidate_x = x;
+                    candidate_y = y
+                }
+            }
+        }
+    }
+    for c in min_combinations {
+        let mut copy = grid.clone();
+        copy[candidate_y][candidate_x] = c;
+        println!("Testing {:?} at {candidate_x}:{candidate_y}", c);
+        if let Some(solution) = solve(copy) {
+            return Some(solution);
+        }
+    }
+    Some(grid)
 }
 
 fn score(grid: Grid) -> u64 {
