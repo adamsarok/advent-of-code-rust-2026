@@ -1,4 +1,4 @@
-use std::{result, vec};
+use std::{collections::VecDeque, vec};
 
 advent_of_code::solution!(10);
 
@@ -6,17 +6,17 @@ type Matrix = Vec<Vec<char>>;
 
 pub fn part_one(input: &str) -> Option<u64> {
     let mut result = 1u64;
-    let mut matrix: Matrix = vec![];
+    let mut matrix: Matrix = Vec::new();
     for l in input.lines() {
         if l.is_empty() {
-           println!("{:?}", matrix);
-           result = result * path_each(&matrix).unwrap();
-           matrix = vec![];
+           result *= path_each(&matrix).unwrap();
+           matrix.clear();
         } else {
             matrix.push(l.chars().collect());
         }
     }
-    None
+    result *= path_each(&matrix).unwrap();
+    Some(result)
 }
 
 //run bfs from each robot and hope robots don't can't interfere with each other?
@@ -25,11 +25,11 @@ fn path_each(matrix: &Matrix) -> Option<u64> {
     for (y, line) in matrix.iter().enumerate() {
         for (x, &c) in line.iter().enumerate() {
             if c == '@' {
-                result = result + bfs(matrix, x, y).unwrap();
+                result = result + bfs(matrix, x, y)?;
             }
         }
     }
-    None
+    Some(result)
 }
 
 struct Record {
@@ -37,29 +37,34 @@ struct Record {
 }
 
 fn bfs(matrix: &Matrix, x: usize, y: usize) -> Option<u64> {
-    let mut queue: Vec<Record> = vec![];
-    let weights: Matrix = vec![];
-    queue.push(Record { x, y, steps: 0 });
-    for (dx, dy) in [(-1, 0),(1,0),(0,-1),(0,1)] {
-        let Some(nx) = x.checked_add_signed(dx) else { continue };
-        let Some(ny) = y.checked_add_signed(dy) else { continue };
-        match matrix[ny][nx] {
-            '#' => {},
-            '.' => {
-
-            },
-            'S' => {
-
-            },
-            err=> panic!("Unknown char {err}")
+    let mut queue = VecDeque::new();
+    let mut weights: Vec<Vec<usize>> = matrix
+        .iter()
+        .map(|row| vec![usize::MAX; row.len()])
+        .collect();
+    queue.push_back(Record { x, y, steps: 1 });
+    weights[y][x] = 0;
+    let mut s = usize::MAX;
+    while let Some(next) = queue.pop_front() {
+        for (dx, dy) in [(-1, 0),(1,0),(0,-1),(0,1)] {
+            let Some(nx) = next.x.checked_add_signed(dx) else { continue };
+            let Some(ny) = next.y.checked_add_signed(dy) else { continue };
+            match matrix[ny][nx] {
+                '#' | '@' => {},
+                '.' => {
+                    if  next.steps < weights[ny][nx] {
+                        weights[ny][nx] = next.steps;
+                        queue.push_back(Record { x: nx, y: ny, steps: next.steps + 1 });
+                    }
+                },
+                'S' => return Some(next.steps as u64),
+                err=> panic!("Unknown char {err}")
+            }
         }
     }
     None
 }
 
-fn neighbors(matrix: &Matrix, x: usize, y:usize) -> Vec<Record> {
-    for
-}
 
 pub fn part_two(input: &str) -> Option<u64> {
     None
