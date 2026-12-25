@@ -9,8 +9,8 @@ pub fn part_one(input: &str) -> Option<u64> {
     let mut matrix: Matrix = Vec::new();
     for l in input.lines() {
         if l.is_empty() {
-           result *= path_each(&matrix).unwrap();
-           matrix.clear();
+            result *= path_each(&matrix).unwrap();
+            matrix.clear();
         } else {
             matrix.push(l.chars().collect());
         }
@@ -25,7 +25,7 @@ fn path_each(matrix: &Matrix) -> Option<u64> {
     for (y, line) in matrix.iter().enumerate() {
         for (x, &c) in line.iter().enumerate() {
             if c == '@' {
-                result = result + bfs(matrix, x, y)?;
+                result += bfs(matrix, x, y)?;
             }
         }
     }
@@ -33,7 +33,9 @@ fn path_each(matrix: &Matrix) -> Option<u64> {
 }
 
 struct Record {
-    x: usize, y: usize, steps: usize
+    x: usize,
+    y: usize,
+    steps: usize,
 }
 
 fn bfs(matrix: &Matrix, x: usize, y: usize) -> Option<u64> {
@@ -44,27 +46,33 @@ fn bfs(matrix: &Matrix, x: usize, y: usize) -> Option<u64> {
         .collect();
     queue.push_back(Record { x, y, steps: 1 });
     weights[y][x] = 0;
-    let mut s = usize::MAX;
     while let Some(next) = queue.pop_front() {
-        for (dx, dy) in [(-1, 0),(1,0),(0,-1),(0,1)] {
-            let Some(nx) = next.x.checked_add_signed(dx) else { continue };
-            let Some(ny) = next.y.checked_add_signed(dy) else { continue };
+        for (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+            let Some(nx) = next.x.checked_add_signed(dx) else {
+                continue;
+            };
+            let Some(ny) = next.y.checked_add_signed(dy) else {
+                continue;
+            };
             match matrix[ny][nx] {
-                '#' | '@' => {},
+                '#' | '@' => {}
                 '.' => {
-                    if  next.steps < weights[ny][nx] {
+                    if next.steps < weights[ny][nx] {
                         weights[ny][nx] = next.steps;
-                        queue.push_back(Record { x: nx, y: ny, steps: next.steps + 1 });
+                        queue.push_back(Record {
+                            x: nx,
+                            y: ny,
+                            steps: next.steps + 1,
+                        });
                     }
-                },
+                }
                 'S' => return Some(next.steps as u64),
-                err=> panic!("Unknown char {err}")
+                err => panic!("Unknown char {err}"),
             }
         }
     }
     None
 }
-
 
 pub fn part_two(input: &str) -> Option<u64> {
     None

@@ -22,10 +22,10 @@ fn pass(seed: &str, start: usize, length: usize) -> String {
 }
 
 pub fn part_two(input: &str) -> Option<String> {
-    let mut values = input.lines().map(|line| line.split_once(": ").unwrap().1);
-    let seed = values.next().unwrap();
-    let start = values.next().unwrap().parse::<usize>().unwrap() + 100000000000000;
-    let length = values.next().unwrap().parse::<usize>().unwrap();
+    //let mut values = input.lines().map(|line| line.split_once(": ").unwrap().1);
+    //let seed = values.next().unwrap();
+    //let start = values.next().unwrap().parse::<usize>().unwrap() + 100000000000000;
+    //let length = values.next().unwrap().parse::<usize>().unwrap();
     //let pass = pass(seed, start, length); this is a bit too much for naive solution :-D
     //Some(pass)
     None
