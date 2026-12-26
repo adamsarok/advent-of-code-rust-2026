@@ -1,5 +1,8 @@
 use core::str;
-use std::collections::VecDeque;
+use std::{
+    collections::{HashMap, VecDeque},
+    vec,
+};
 
 advent_of_code::solution!(12, 1);
 
@@ -26,12 +29,16 @@ enum Dir {
 #[derive(Debug, Clone)]
 struct Room {
     costs: [[u64; 4]; 4],
+    mundane: Vec<Vec<char>>,
+    recursive: Vec<Vec<char>>,
 }
 
 impl Default for Room {
     fn default() -> Self {
         Self {
             costs: [[u64::MAX; 4]; 4],
+            mundane: Vec::new(),
+            recursive: Vec::new(),
         }
     }
 }
@@ -119,7 +126,46 @@ fn dijkstra_recursive_room(rooms: Vec<Vec<Room>>) -> Room {
     panic!("not implemented")
 }
 
+fn parse_rooms(input: &str) -> HashMap<char, Room> {
+    let mut rooms = HashMap::new();
+
+    for block in input.split("Room \"").skip(1) {
+        let mut sections = block.trim().split("\n\n");
+
+        let key = sections.next().unwrap().chars().next().unwrap();
+
+        let recursive = sections
+            .next()
+            .unwrap()
+            .lines()
+            .map(|line| line.chars().collect())
+            .collect();
+
+        let mundane = sections
+            .next()
+            .unwrap()
+            .lines()
+            .map(|line| line.chars().collect())
+            .collect();
+
+        rooms.insert(
+            key,
+            Room {
+                recursive,
+                mundane,
+                ..Default::default()
+            },
+        );
+    }
+
+    rooms
+}
+
 pub fn part_one(input: &str) -> Option<u64> {
+    let rooms = parse_rooms(input);
+    for r in rooms {
+        println!("{:?}", r);
+    }
     None
 }
 
