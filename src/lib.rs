@@ -13,3 +13,17 @@ impl Point {
         self.x.abs_diff(other.x) + self.y.abs_diff(other.y)
     }
 }
+
+pub fn print_weights(grid: &[Vec<usize>]) {
+    for row in grid {
+        for &v in row {
+            match v {
+                usize::MAX => print!("  ."),
+                _ => print!("{v:3}"),
+            }
+        }
+        println!();
+    }
+    println!();
+}
+

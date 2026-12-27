@@ -4,6 +4,8 @@ use std::{
     vec,
 };
 
+use advent_of_code::print_weights;
+
 advent_of_code::solution!(12, 1);
 
 /*
@@ -78,7 +80,7 @@ fn mundane_room(input: Vec<Vec<char>>) -> Room {
         let start = door(from, input[0].len());
         let mut weights: Vec<Vec<usize>> = input
             .iter()
-            .map(|row| vec![usize::MAX, row.len()])
+            .map(|row| vec![usize::MAX; row.len()])
             .collect();
         weights[start.1][start.0] = 0;
         let mut queue: VecDeque<Record> = VecDeque::new();
@@ -95,6 +97,9 @@ fn mundane_room(input: Vec<Vec<char>>) -> Room {
                 let Some(ny) = next.y.checked_add_signed(dy) else {
                     continue;
                 };
+                if ny >= input.len() || nx >= input[ny].len() {
+                    continue;
+                }
                 match input[ny][nx] {
                     '.' => {
                         if next.steps < weights[ny][nx] {
@@ -111,6 +116,7 @@ fn mundane_room(input: Vec<Vec<char>>) -> Room {
                 }
             }
         }
+        //print_weights(&weights);
         for to in [Dir::Down, Dir::Left, Dir::Right, Dir::Up] {
             let d = door(to, input.len());
             let dist = weights[d.1][d.0];
@@ -164,7 +170,8 @@ fn parse_rooms(input: &str) -> HashMap<char, Room> {
 pub fn part_one(input: &str) -> Option<u64> {
     let rooms = parse_rooms(input);
     for r in rooms {
-        println!("{:?}", r);
+        println!("{:?}", r.0);
+        let mr = mundane_room(r.1.mundane);
     }
     None
 }
